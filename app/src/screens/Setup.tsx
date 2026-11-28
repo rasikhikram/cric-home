@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { bowlerQuota } from "../lib/cricket/engine";
+import { titleCase } from "../lib/cricket/format";
 import type { Setup, TeamId } from "../lib/cricket/types";
 import { loadTeams, saveTeams, type SavedTeam } from "../teams";
 import { colors } from "../theme";
@@ -23,6 +24,10 @@ export function SetupScreen({
   const [oversText, setOversText] = useState(String(initial?.overs ?? 6));
   const [tossWonBy, setTossWonBy] = useState<TeamId>(initial?.tossWonBy ?? "a");
   const [decision, setDecision] = useState<"bat" | "bowl">(initial?.decision ?? "bat");
+  const [chase, setChase] = useState(Boolean(initial?.givenFirst));
+  const [givenRuns, setGivenRuns] = useState(initial?.givenFirst ? String(initial.givenFirst.runs) : "");
+  const [givenWickets, setGivenWickets] = useState(initial?.givenFirst ? String(initial.givenFirst.wickets) : "");
+  const [givenOvers, setGivenOvers] = useState(initial?.givenFirst ? oversLabel(initial.givenFirst.legalBalls) : "");
   const [saved, setSaved] = useState<SavedTeam[]>([]);
   const [error, setError] = useState("");
 
@@ -31,9 +36,9 @@ export function SetupScreen({
   }, []);
 
   function submit() {
-    const name = title.trim();
-    const a = teamA.trim();
-    const b = teamB.trim();
+    const name = titleCase(title.trim());
+    const a = titleCase(teamA.trim());
+    const b = titleCase(teamB.trim());
     if (!name) {
       setError(kind === "tournament" ? "The tournament needs a name." : "The match needs a name.");
       return;
@@ -51,13 +56,32 @@ export function SetupScreen({
       setError("Overs should be a whole number from 1 to 50.");
       return;
     }
+    let givenFirst: Setup["givenFirst"] = null;
+    if (chase) {
+      const runs = Number(givenRuns.trim());
+      const wickets = Number(givenWickets.trim());
+      const legalBalls = ballsFromOvers(givenOvers, 6, overs);
+      if (!Number.isInteger(runs) || runs < 0) {
+        setError("Runs should be a whole number.");
+        return;
+      }
+      if (!Number.isInteger(wickets) || wickets < 0 || wickets > 10) {
+        setError("Wickets should be from 0 to 10.");
+        return;
+      }
+      if (legalBalls == null) {
+        setError("Overs bowled should look like 20 or 18.4, inside the match.");
+        return;
+      }
+      givenFirst = { runs, wickets, legalBalls };
+    }
     const next = remember(saved, [a, b]);
     setSaved(next);
     void saveTeams(next);
     onSubmit({
       kind,
       title: name,
-      ground: ground.trim(),
+      ground: titleCase(ground.trim()),
       teamA: a,
       teamB: b,
       overs,
@@ -66,6 +90,7 @@ export function SetupScreen({
       tossWonBy,
       decision,
       maxBowlerOvers: null,
+      givenFirst,
     });
   }
 
@@ -107,9 +132,28 @@ export function SetupScreen({
         <Choice label="Bat" selected={decision === "bat"} onPress={() => setDecision("bat")} />
         <Choice label="Bowl" selected={decision === "bowl"} onPress={() => setDecision("bowl")} />
       </View>
+
+      <Text style={styles.label}>Start scoring</Text>
+      <View style={styles.row}>
+        <Choice label="1st innings" selected={!chase} onPress={() => setChase(false)} />
+        <Choice label="2nd innings" selected={chase} onPress={() => setChase(true)} />
+      </View>
+      {chase ? (
+        <View>
+          <Text style={styles.muted}>
+            {battedName(teamA, teamB, tossWonBy, decision)} already batted. Type that score. The other team chases it.
+          </Text>
+          <Text style={styles.label}>Runs</Text>
+          <Field value={givenRuns} onChangeText={setGivenRuns} placeholder="148" keyboardType="number-pad" />
+          <Text style={styles.label}>Wickets</Text>
+          <Field value={givenWickets} onChangeText={setGivenWickets} placeholder="6" keyboardType="number-pad" />
+          <Text style={styles.label}>Overs bowled</Text>
+          <Field value={givenOvers} onChangeText={setGivenOvers} placeholder="20 or 18.4" />
+        </View>
+      ) : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <View style={{ marginTop: 18 }}>
-        <PrimaryButton label="Name the openers" onPress={submit} />
+        <PrimaryButton label={chase ? "Name the chase" : "Name the openers"} onPress={submit} />
       </View>
     </Screen>
   );
@@ -130,12 +174,35 @@ function Suggestions({ teams, onPick }: { teams: SavedTeam[]; onPick: (name: str
   return (
     <View style={styles.chips}>
       {teams.map((team) => (
-        <Pressable key={team.id} onPress={() => onPick(team.name)} style={styles.chip}>
-          <Text style={styles.chipText}>{team.name}</Text>
+        <Pressable key={team.id} onPress={() => onPick(titleCase(team.name))} style={styles.chip}>
+          <Text style={styles.chipText}>{titleCase(team.name)}</Text>
         </Pressable>
       ))}
     </View>
   );
+}
+
+function oversLabel(legal: number, per = 6) {
+  const overs = Math.floor(legal / per);
+  const balls = legal % per;
+  return balls ? `${overs}.${balls}` : String(overs);
+}
+
+function battedName(teamA: string, teamB: string, tossWonBy: TeamId, decision: "bat" | "bowl") {
+  const first = decision === "bat" ? tossWonBy : tossWonBy === "a" ? "b" : "a";
+  const name = (first === "a" ? teamA : teamB).trim();
+  return name || "The batting side";
+}
+
+function ballsFromOvers(text: string, per: number, maxOvers: number) {
+  const match = /^(\d{1,2})(?:\.(\d))?$/.exec(text.trim());
+  if (!match) return null;
+  const overs = Number(match[1]);
+  const balls = match[2] ? Number(match[2]) : 0;
+  if (balls >= per) return null;
+  const legal = overs * per + balls;
+  if (legal < 1 || legal > maxOvers * per) return null;
+  return legal;
 }
 
 function remember(teams: SavedTeam[], names: string[]) {

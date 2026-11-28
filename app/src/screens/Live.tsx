@@ -3,6 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, Vibration, View } from 
 import { bowlerIsCapped, oversCharged, project } from "../lib/cricket/engine";
 import {
   displayName,
+  titleCase,
   economy,
   figures,
   formatRate,
@@ -56,17 +57,16 @@ export function LiveScreen({ doc, onHome }: { doc: MatchDoc; onHome: () => void 
     <Screen
       onHome={onHome}
       scroll={false}
+      showOptions={false}
       action={
-        <Pressable onPress={() => setSheet("card")}>
-          <Text style={styles.link}>Scorecard</Text>
+        <Pressable onPress={() => setSheet("card")} style={styles.scorecard}>
+          <Text style={styles.scorecardText}>Scorecard</Text>
         </Pressable>
       }
       footer={
         innings.needsBatter ? (
           <ArrivePanel doc={doc} innings={innings} onPick={(playerId) => push({ type: "batter", innings: innings.index, playerId })} />
-        ) : innings.needsBowler ? (
-          <BowlerPanel doc={doc} innings={innings} onPick={(bowlerId) => push({ type: "bowler", innings: innings.index, bowlerId })} onEnd={() => push({ type: "declare", innings: innings.index })} />
-        ) : (
+        ) : innings.needsBowler ? null : (
           <Pad
             freeHit={innings.freeHit}
             onRun={(runs) => push({ type: "ball", innings: innings.index, runs })}
@@ -77,12 +77,13 @@ export function LiveScreen({ doc, onHome }: { doc: MatchDoc; onHome: () => void 
         )
       }
     >
-      <ScrollView style={styles.flex} contentContainerStyle={styles.scroll}>
+      <View style={styles.flex}>
+      <ScrollView style={innings.needsBowler ? styles.scoreHold : styles.flex} contentContainerStyle={styles.scroll}>
         <View style={styles.card}>
           {doc.setup.title ? (
             <Text style={styles.kicker} numberOfLines={1}>
-              {doc.setup.title}
-              {doc.setup.ground ? ` · ${doc.setup.ground}` : ""}
+              {titleCase(doc.setup.title)}
+              {doc.setup.ground ? ` · ${titleCase(doc.setup.ground)}` : ""}
             </Text>
           ) : null}
           <View style={styles.between}>
@@ -119,9 +120,7 @@ export function LiveScreen({ doc, onHome }: { doc: MatchDoc; onHome: () => void 
                   {figures(bowler.balls, bowler.maidens, bowler.runs, bowler.wickets, per)} · {formatRate(economy(bowler.runs, bowler.balls))}
                 </Text>
               </View>
-            ) : (
-              <Text style={styles.meta}>Choose the next bowler</Text>
-            )}
+            ) : null}
             <View style={styles.balls}>
               <Text style={styles.kicker}>{innings.thisOver.length ? `This over · ${overRuns}` : "Last over"}</Text>
               <View style={styles.ballRow}>
@@ -134,6 +133,11 @@ export function LiveScreen({ doc, onHome }: { doc: MatchDoc; onHome: () => void 
           </View>
         </View>
       </ScrollView>
+      {innings.needsBowler ? (
+        <ScrollView style={styles.flex} contentContainerStyle={styles.bowlerStage} keyboardShouldPersistTaps="handled">
+          <BowlerPanel doc={doc} innings={innings} onPick={(bowlerId) => push({ type: "bowler", innings: innings.index, bowlerId })} onEnd={() => push({ type: "declare", innings: innings.index })} />
+        </ScrollView>
+      ) : null}
 
       {limitKey && limitKey !== dismissedLimit && innings.limitBowlerId ? (
         <LimitPopup
@@ -149,7 +153,7 @@ export function LiveScreen({ doc, onHome }: { doc: MatchDoc; onHome: () => void 
       {sheet === "noball" ? <NoBallSheet index={innings.index} onClose={() => setSheet(null)} onScore={push} /> : null}
       {sheet === "wicket" ? <WicketSheet doc={doc} innings={innings} onClose={() => setSheet(null)} onScore={push} /> : null}
       {sheet === "card" ? (
-        <Sheet title="Scorecard" onClose={() => setSheet(null)}>
+        <Sheet title="Scorecard" full onClose={() => setSheet(null)}>
           <Scorecard doc={doc} view={view} />
         </Sheet>
       ) : null}
@@ -181,6 +185,7 @@ export function LiveScreen({ doc, onHome }: { doc: MatchDoc; onHome: () => void 
         </Sheet>
       ) : null}
       {sheet === "retire" ? <RetireSheet doc={doc} innings={innings} onClose={() => setSheet(null)} onScore={push} /> : null}
+      </View>
     </Screen>
   );
 }
@@ -276,6 +281,7 @@ function WicketSheet({ doc, innings, onScore, onClose }: { doc: MatchDoc; inning
   const [delivery, setDelivery] = useState<"fair" | "wide" | "noball">("fair");
   const [kind, setKind] = useState<WicketKind | null>(innings.freeHit ? "runout" : null);
   const [fielderId, setFielderId] = useState<string | null>(null);
+  const [fielderName, setFielderName] = useState("");
   const [outId, setOutId] = useState<string | null>(innings.strikerId);
   const [runs, setRuns] = useState(0);
   const [incomingId, setIncomingId] = useState<string | null>(null);
@@ -285,7 +291,8 @@ function WicketSheet({ doc, innings, onScore, onClose }: { doc: MatchDoc; inning
   const lastBall = delivery !== "wide" && innings.ballsLeft <= 1;
   const closes = innings.wicketsLeft <= 1 || lastBall;
   const namedWaiting = innings.waitingIds.length > 0;
-  const ready = Boolean(kind && outId && (!needsFielder || fielderId) && (closes || !namedWaiting || incomingId));
+  const typedFielder = fielderName.trim();
+  const ready = Boolean(kind && outId && (!needsFielder || fielderId || typedFielder) && (closes || !namedWaiting || incomingId));
   const fielders = doc.players.filter((player) => player.team === innings.bowlingTeam);
 
   function chooseDelivery(next: "fair" | "wide" | "noball") {
@@ -293,6 +300,7 @@ function WicketSheet({ doc, innings, onScore, onClose }: { doc: MatchDoc; inning
     const nextKinds = kindsFor(next, innings.freeHit);
     setKind((current) => (current && nextKinds.includes(current) ? current : innings.freeHit || next === "noball" ? "runout" : null));
     setFielderId(null);
+    setFielderName("");
     setRuns(0);
   }
 
@@ -306,8 +314,8 @@ function WicketSheet({ doc, innings, onScore, onClose }: { doc: MatchDoc; inning
       </View>
       <View style={styles.rowWrap}>
         {wicketLabels.filter((item) => allowed.includes(item.kind)).map((item) => (
-          <Pressable key={item.kind} onPress={() => { setKind(item.kind); setFielderId(null); }} style={[styles.tag, kind === item.kind && styles.tagOut]}>
-            <Text style={[styles.tagText, kind === item.kind && styles.keyTextOn]}>{item.label}</Text>
+          <Pressable key={item.kind} onPress={() => { setKind(item.kind); setFielderId(null); setFielderName(""); }} style={[styles.tag, kind === item.kind && styles.tagOut]}>
+            <Text style={[styles.tagText, kind === item.kind && styles.tagTextOn]}>{item.label}</Text>
           </Pressable>
         ))}
       </View>
@@ -331,12 +339,23 @@ function WicketSheet({ doc, innings, onScore, onClose }: { doc: MatchDoc; inning
       {needsFielder ? (
         <View style={styles.stack}>
           <Text style={styles.meta}>{kind === "caught" ? "Catcher" : kind === "stumped" ? "Keeper" : "Fielder"}</Text>
+          <Field
+            value={fielderName}
+            onChangeText={(value) => {
+              setFielderName(value);
+              setFielderId(null);
+            }}
+            placeholder={kind === "caught" ? "Catcher name" : kind === "stumped" ? "Keeper name" : "Fielder name"}
+          />
           {fielders.filter((player) => kind !== "stumped" || player.id !== innings.bowlerId).map((player) => (
             <Choice
               key={player.id}
               label={kind === "caught" && player.id === innings.bowlerId ? "Caught & bowled" : displayName(doc.players, player.id)}
-              selected={fielderId === player.id}
-              onPress={() => setFielderId(player.id)}
+              selected={fielderId === player.id && !typedFielder}
+              onPress={() => {
+                setFielderId(player.id);
+                setFielderName("");
+              }}
             />
           ))}
         </View>
@@ -357,12 +376,21 @@ function WicketSheet({ doc, innings, onScore, onClose }: { doc: MatchDoc; inning
         onPress={() => {
           if (!kind || !outId) return;
           const extra: ExtraKind | undefined = delivery === "wide" ? "wide" : delivery === "noball" ? "noball" : undefined;
+          let namedFielder = fielderId ?? undefined;
+          if (needsFielder && typedFielder) {
+            namedFielder = crypto.randomUUID();
+            const playerId = namedFielder;
+            updateCurrent((current) => ({
+              ...current,
+              players: [...current.players, { id: playerId, team: innings.bowlingTeam, name: titleCase(typedFielder), phone: "" }],
+            }));
+          }
           onScore({
             type: "ball",
             innings: innings.index,
             runs: askRuns ? runs : 0,
             extra,
-            wicket: { kind, outId, fielderId: fielderId ?? undefined },
+            wicket: { kind, outId, fielderId: namedFielder },
             incomingId: closes ? undefined : incomingId ?? undefined,
           });
         }}
@@ -420,7 +448,7 @@ function ArrivePanel({ doc, innings, onPick }: { doc: MatchDoc; innings: Innings
           const id = crypto.randomUUID();
           updateCurrent((current) => ({
             ...current,
-            players: [...current.players, { id, team: innings.battingTeam, name: name.trim(), phone: "" }],
+            players: [...current.players, { id, team: innings.battingTeam, name: titleCase(name.trim()), phone: "" }],
           }));
           onPick(id);
           setName("");
@@ -438,8 +466,9 @@ function ArrivePanel({ doc, innings, onPick }: { doc: MatchDoc; innings: Innings
 function BowlerPanel({ doc, innings, onPick, onEnd }: { doc: MatchDoc; innings: InningsView; onPick: (id: string) => void; onEnd: () => void }) {
   const [name, setName] = useState("");
   return (
-    <View style={styles.panel}>
-      <Text style={styles.name}>Next bowler</Text>
+    <View style={styles.bowlerCard}>
+      <Text style={styles.bowlerTitle}>Next bowler</Text>
+      <Text style={styles.bowlerHint}>Type the new bowler. Anyone who can bowl again is listed under the field.</Text>
       <Field value={name} onChangeText={setName} placeholder="Bowler name" />
       <PrimaryButton
         label="Bring him on"
@@ -448,14 +477,16 @@ function BowlerPanel({ doc, innings, onPick, onEnd }: { doc: MatchDoc; innings: 
           const id = crypto.randomUUID();
           updateCurrent((current) => ({
             ...current,
-            players: [...current.players, { id, team: innings.bowlingTeam, name: name.trim(), phone: "" }],
+            players: [...current.players, { id, team: innings.bowlingTeam, name: titleCase(name.trim()), phone: "" }],
           }));
           onPick(id);
           setName("");
         }}
       />
       <BowlerChoices doc={doc} innings={innings} onPick={onPick} />
-      <QuietButton label="End innings" danger onPress={onEnd} />
+      <Pressable onPress={onEnd} style={styles.endInnings}>
+        <Text style={styles.endInningsText}>End innings</Text>
+      </Pressable>
     </View>
   );
 }
@@ -463,18 +494,18 @@ function BowlerPanel({ doc, innings, onPick, onEnd }: { doc: MatchDoc; innings: 
 function BowlerChoices({ doc, innings, onPick }: { doc: MatchDoc; innings: InningsView; onPick: (id: string) => void }) {
   const per = doc.setup.ballsPerOver;
   return (
-    <ScrollView style={styles.panelScroll} keyboardShouldPersistTaps="handled">
+    <View style={styles.bowlerList}>
       {doc.players.filter((player) => player.team === innings.bowlingTeam).map((player) => {
         const reason = bowlerBlock(doc, innings, player.id);
         const bowled = innings.bowlers.find((bowler) => bowler.id === player.id);
         return (
-          <Pressable key={player.id} disabled={Boolean(reason)} onPress={() => onPick(player.id)} style={[styles.panelRow, reason ? styles.off : null]}>
+          <Pressable key={player.id} disabled={Boolean(reason)} onPress={() => onPick(player.id)} style={[styles.panelRow, styles.bowlerRow, reason ? styles.off : null]}>
             <Text style={styles.name}>{displayName(doc.players, player.id)}</Text>
             <Text style={styles.meta}>{reason ?? (bowled ? figures(bowled.balls, bowled.maidens, bowled.runs, bowled.wickets, per) : "Yet to bowl")}</Text>
           </Pressable>
         );
       })}
-    </ScrollView>
+    </View>
   );
 }
 
@@ -549,7 +580,7 @@ function bowlerBlock(doc: MatchDoc, innings: InningsView, playerId: string) {
 function addPlayer(team: TeamId, name: string, phone: string) {
   updateCurrent((current) => ({
     ...current,
-    players: [...current.players, { id: crypto.randomUUID(), team, name, phone }],
+    players: [...current.players, { id: crypto.randomUUID(), team, name: titleCase(name.trim()), phone }],
   }));
 }
 
@@ -562,8 +593,32 @@ function chipStyle(kind: TokenKind) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  scroll: { paddingHorizontal: 16, paddingBottom: 12 },
-  link: { color: colors.ink, fontWeight: "600" },
+  scroll: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12 },
+  scoreHold: { flexGrow: 0, flexShrink: 0 },
+  bowlerStage: { flexGrow: 1, justifyContent: "center", paddingHorizontal: 16, paddingBottom: 20 },
+  bowlerCard: {
+    backgroundColor: colors.card,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 18,
+    gap: 12,
+  },
+  bowlerTitle: { color: colors.ink, fontSize: 28, fontWeight: "600" },
+  bowlerHint: { color: colors.muted, fontSize: 14, lineHeight: 20 },
+  bowlerList: { gap: 8 },
+  bowlerRow: { marginBottom: 0 },
+  endInnings: { alignItems: "center", paddingVertical: 6 },
+  endInningsText: { color: colors.wicket, fontWeight: "700" },
+  scorecard: {
+    height: 36,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    backgroundColor: colors.ink,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  scorecardText: { color: colors.white, fontSize: 12, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase" },
   card: { backgroundColor: colors.card, borderRadius: 28, borderWidth: 1, borderColor: colors.line, padding: 16 },
   between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   kicker: { color: colors.muted, fontSize: 11, letterSpacing: 1, textTransform: "uppercase" },
@@ -591,7 +646,7 @@ const styles = StyleSheet.create({
   keyText: { color: colors.ink, fontSize: 24, fontWeight: "600" },
   keyTextOn: { color: colors.white, fontSize: 22, fontWeight: "600" },
   extra: { flex: 1, height: 46, borderRadius: 14, backgroundColor: colors.chip, alignItems: "center", justifyContent: "center" },
-  extraText: { color: colors.extra, fontWeight: "700" },
+  extraText: { color: colors.extra, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.4 },
   wicket: { flex: 1, height: 52, borderRadius: 16, backgroundColor: colors.wicket, alignItems: "center", justifyContent: "center" },
   undo: { flex: 1, height: 52, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" },
   small: { flex: 1, height: 40, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" },
@@ -601,6 +656,7 @@ const styles = StyleSheet.create({
   tag: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
   tagOut: { backgroundColor: colors.wicket, borderColor: colors.wicket },
   tagText: { color: colors.ink, fontWeight: "600" },
+  tagTextOn: { color: colors.white },
   stack: { gap: 8 },
   panel: { gap: 8, maxHeight: 280 },
   panelScroll: { maxHeight: 160 },

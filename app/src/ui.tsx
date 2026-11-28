@@ -10,12 +10,14 @@ export function Screen({
   action,
   footer,
   scroll = true,
+  showOptions = true,
 }: {
   children: ReactNode;
   onHome?: () => void;
   action?: ReactNode;
   footer?: ReactNode;
   scroll?: boolean;
+  showOptions?: boolean;
 }) {
   const body = scroll ? (
     <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
@@ -33,7 +35,7 @@ export function Screen({
         </Pressable>
         <View style={styles.topActions}>
           {action}
-          <OptionsButton />
+          {showOptions ? <OptionsButton /> : null}
         </View>
       </View>
       {body}
@@ -114,25 +116,32 @@ export function Sheet({
   title,
   onClose,
   children,
+  full = false,
 }: {
   title: string;
   onClose?: () => void;
   children: ReactNode;
+  full?: boolean;
 }) {
+  const insets = useSafeAreaInsets();
   return (
-    <Modal visible animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.sheetWrap}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={styles.sheet}>
+    <Modal visible animationType="slide" transparent={!full} onRequestClose={onClose}>
+      <View style={full ? styles.fullWrap : styles.sheetWrap}>
+        {full ? null : <Pressable style={styles.backdrop} onPress={onClose} />}
+        <View style={[styles.sheet, full && styles.sheetFull, full && { paddingTop: insets.top + 12 }]}>
           <View style={styles.sheetHead}>
             <Text style={styles.sheetTitle}>{title}</Text>
             {onClose ? (
-              <Pressable onPress={onClose}>
-                <Text style={styles.muted}>Close</Text>
+              <Pressable onPress={onClose} style={styles.close}>
+                <Text style={styles.closeText}>Close</Text>
               </Pressable>
             ) : null}
           </View>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetBody}>
+          <ScrollView
+            style={full ? styles.fill : undefined}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={[styles.sheetBody, full && { paddingBottom: insets.bottom + 28 }]}
+          >
             {children}
           </ScrollView>
         </View>
@@ -274,6 +283,16 @@ const styles = StyleSheet.create({
   choiceText: { color: colors.ink, fontSize: 15, fontWeight: "600" },
   choiceTextOn: { color: colors.white },
   disabled: { opacity: 0.4 },
+  fullWrap: { flex: 1, backgroundColor: colors.bg },
+  close: {
+    height: 36,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    backgroundColor: colors.ink,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  closeText: { color: colors.white, fontSize: 12, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase" },
   sheetWrap: { flex: 1, justifyContent: "flex-end" },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(12,46,34,0.4)" },
   sheet: {
@@ -283,6 +302,13 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 28,
     paddingTop: 16,
     paddingHorizontal: 16,
+  },
+  sheetFull: {
+    flex: 1,
+    maxHeight: "100%",
+    backgroundColor: colors.bg,
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
   },
   sheetHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
   sheetTitle: { color: colors.ink, fontSize: 26, fontWeight: "600" },

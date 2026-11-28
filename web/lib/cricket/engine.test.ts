@@ -437,6 +437,21 @@ test("the same bowler cannot bowl the next over, and a cap is enforced", () => {
   assert.equal(secondSpell.limitBowlerId, null);
 });
 
+test("a typed first innings opens the chase", () => {
+  const given = { givenFirst: { runs: 40, wickets: 3, legalBalls: 12 } };
+  const parked = project(match([], given));
+  assert.equal(parked.phase, "break");
+  assert.equal(parked.innings1?.runs, 40);
+  assert.equal(parked.innings1?.wickets, 3);
+  assert.equal(parked.innings1?.complete, true);
+  assert.equal(parked.innings1?.reason, "given");
+  const chase = project(match([start(2, "b1", "b2", "a1")], given));
+  assert.equal(chase.phase, "live");
+  assert.equal(chase.current, 2);
+  assert.equal(chase.innings2?.target, 41);
+  assert.equal(chase.innings2?.needed, 41);
+});
+
 test("undo is just the innings without the last ball", () => {
   const events: MatchEvent[] = [start(1, "a1", "a2", "b1"), ball({ runs: 4 }), ball({ runs: 6 })];
   const before = project(match(events.slice(0, -1))).innings1!;

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { teamName } from "../lib/cricket/format";
+import { teamName, titleCase } from "../lib/cricket/format";
 import type { MatchDoc, Player, TeamId } from "../lib/cricket/types";
 import { updateCurrent } from "../store";
 import { colors } from "../theme";
@@ -22,7 +22,7 @@ export function SquadScreen({ doc, onHome }: { doc: MatchDoc; onHome: () => void
       setError("Enter the player's name.");
       return;
     }
-    const player: Player = { id: crypto.randomUUID(), team, name: clean, phone: phone.trim() };
+    const player: Player = { id: crypto.randomUUID(), team, name: titleCase(clean), phone: phone.trim() };
     updateCurrent((current) => ({ ...current, players: [...current.players, player] }));
     setName("");
     setPhone("");
@@ -49,7 +49,7 @@ export function SquadScreen({ doc, onHome }: { doc: MatchDoc; onHome: () => void
         {side.map((player) => (
           <View key={player.id} style={styles.player}>
             <View>
-              <Text style={styles.name}>{player.name}</Text>
+              <Text style={styles.name}>{titleCase(player.name)}</Text>
               <Text style={styles.phone}>{player.phone || "No number"}</Text>
             </View>
             <Pressable

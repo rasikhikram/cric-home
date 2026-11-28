@@ -12,7 +12,7 @@ export type WicketKind =
 
 export type BatterStatus = "yet" | "batting" | "out" | "hurt";
 
-export type CompleteReason = "overs" | "allout" | "target" | "declared";
+export type CompleteReason = "overs" | "allout" | "target" | "declared" | "given";
 
 export type TokenKind =
   | "dot"
@@ -66,6 +66,8 @@ export type Setup = {
   kind?: "match" | "tournament";
   /** Wickets that end an innings. Omitted means 10. */
   wickets?: number;
+  /** Typed first-innings total, so scoring starts at the chase. */
+  givenFirst?: { runs: number; wickets: number; legalBalls: number } | null;
 };
 
 export type WicketInput = {

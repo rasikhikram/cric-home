@@ -8,6 +8,7 @@ import {
   howOut,
   oversText,
   resultSentence,
+  titleCase,
   teamName,
   tossLine,
 } from "../lib/cricket/format";
@@ -19,8 +20,8 @@ export function Scorecard({ doc, view }: { doc: MatchDoc; view: MatchView }) {
     <View style={styles.wrap}>
       {doc.setup.title ? (
         <Text style={styles.toss}>
-          {doc.setup.kind === "tournament" ? "Tournament" : "Match"} · {doc.setup.title}
-          {doc.setup.ground ? ` · ${doc.setup.ground}` : ""}
+          {doc.setup.kind === "tournament" ? "Tournament" : "Match"} · {titleCase(doc.setup.title)}
+          {doc.setup.ground ? ` · ${titleCase(doc.setup.ground)}` : ""}
         </Text>
       ) : null}
       <Text style={styles.toss}>{tossLine(doc.setup)}</Text>
@@ -51,9 +52,12 @@ function InningsCard({ doc, innings }: { doc: MatchDoc; innings: InningsView }) 
           {innings.runs}/{innings.wickets}
         </Text>
         <Text style={styles.muted}>
-          {oversText(innings.legalBalls, per)} ov{innings.reason === "declared" ? " · declared" : ""}
+          {oversText(innings.legalBalls, per)} ov{innings.reason === "declared" ? " · declared" : innings.reason === "given" ? " · entered" : ""}
         </Text>
       </View>
+      {innings.batters.length === 0 && innings.reason === "given" ? (
+        <Text style={styles.meta}>Entered score. No ball-by-ball card.</Text>
+      ) : null}
       {innings.batters.map((batter) => (
         <View key={batter.id} style={styles.line}>
           <View style={styles.flex}>

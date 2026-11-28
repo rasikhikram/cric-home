@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { formatRate, oversText, teamName } from "../lib/cricket/format";
+import { formatRate, oversText, teamName, titleCase } from "../lib/cricket/format";
 import type { InningsView, MatchDoc, Player, TeamId } from "../lib/cricket/types";
 import { updateCurrent } from "../store";
 import { colors } from "../theme";
@@ -102,7 +102,7 @@ function idFor(players: Player[], name: string, team: TeamId) {
   const found = players.find((player) => player.team === team && player.name.toLowerCase() === name.toLowerCase());
   if (found) return found.id;
   const id = crypto.randomUUID();
-  players.push({ id, team, name, phone: "" });
+  players.push({ id, team, name: titleCase(name), phone: "" });
   return id;
 }
 
@@ -112,7 +112,7 @@ function Names({ players, onPick }: { players: Player[]; onPick: (name: string) 
     <View style={styles.chips}>
       {players.map((player) => (
         <Pressable key={player.id} onPress={() => onPick(player.name)} style={styles.chip}>
-          <Text style={styles.chipText}>{player.name}</Text>
+          <Text style={styles.chipText}>{titleCase(player.name)}</Text>
         </Pressable>
       ))}
     </View>

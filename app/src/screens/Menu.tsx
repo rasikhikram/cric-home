@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Image, Pressable, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { project } from "../lib/cricket/engine";
-import { oversText, resultSentence, teamName } from "../lib/cricket/format";
+import { oversText, resultSentence, teamName, titleCase } from "../lib/cricket/format";
 import type { MatchDoc } from "../lib/cricket/types";
 import { exportStore, importStore } from "../store";
 import { loadTeams, saveTeams, type SavedTeam } from "../teams";
@@ -27,13 +27,13 @@ export function Menu({
   note: string;
 }) {
   const actions = [
-    ["Manage teams", onManageTeams],
-    ["Resume match", onResume],
-    ["Start a new match", onNew],
-    ["Load history", onHistory],
-    ["Backup/Restore", onBackup],
-    ["Load match from storage", onStorage],
-  ] as const;
+    { label: "Manage teams", hint: "Names you use again", onPress: onManageTeams },
+    { label: "Resume match", hint: "Continue the open match", onPress: onResume },
+    { label: "Start a new match", hint: "Openers, then the first ball", onPress: onNew, primary: true },
+    { label: "Load history", hint: "Finished and saved matches", onPress: onHistory },
+    { label: "Backup / Restore", hint: "Copy or paste a backup", onPress: onBackup },
+    { label: "Load from storage", hint: "Open a match on this phone", onPress: onStorage },
+  ];
 
   return (
     <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
@@ -42,9 +42,10 @@ export function Menu({
       </View>
       <View style={styles.wrap}>
         <View style={styles.actions}>
-          {actions.map(([label, onPress]) => (
-            <Pressable key={label} onPress={onPress} style={styles.button}>
-              <Text style={styles.label}>{label}</Text>
+          {actions.map((item) => (
+            <Pressable key={item.label} onPress={item.onPress} style={[styles.homeCard, item.primary && styles.homeCardOn]}>
+              <Text style={[styles.cardTitle, item.primary && styles.cardTitleOn]}>{item.label}</Text>
+              <Text style={[styles.cardHint, item.primary && styles.cardHintOn]}>{item.hint}</Text>
             </Pressable>
           ))}
         </View>
@@ -81,7 +82,7 @@ export function TeamsScreen({ onBack }: { onBack: () => void }) {
             const next = name.trim();
             if (!next) return;
             if (teams.some((team) => team.name.toLowerCase() === next.toLowerCase())) return;
-            persist([{ id: crypto.randomUUID(), name: next }, ...teams]);
+            persist([{ id: crypto.randomUUID(), name: titleCase(next) }, ...teams]);
             setName("");
           }}
         >
@@ -91,7 +92,7 @@ export function TeamsScreen({ onBack }: { onBack: () => void }) {
       {teams.length === 0 ? <Text style={styles.help}>No teams yet.</Text> : null}
       {teams.map((team) => (
         <View key={team.id} style={styles.row}>
-          <Text style={styles.team}>{team.name}</Text>
+          <Text style={styles.team}>{titleCase(team.name)}</Text>
           <Pressable onPress={() => persist(teams.filter((item) => item.id !== team.id))}>
             <Text style={styles.remove}>Remove</Text>
           </Pressable>
@@ -124,7 +125,7 @@ export function MatchList({
         <View key={match.id} style={styles.row}>
           <Pressable onPress={() => onOpen(match.id)} style={styles.rowMain}>
             <Text style={styles.team}>
-              {match.setup.title ? `${match.setup.title} · ` : ""}
+              {match.setup.title ? `${titleCase(match.setup.title)} · ` : ""}
               {match.setup.teamA} vs {match.setup.teamB}
             </Text>
             <Text style={styles.help}>{matchLine(match)}</Text>
@@ -202,12 +203,29 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: "50%",
-    marginBottom: 220,
+    marginBottom: 210,
     alignItems: "center",
   },
   wrap: { flex: 1, justifyContent: "center", paddingHorizontal: 22 },
   logo: { width: 132, height: 92 },
-  actions: { gap: 14 },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  homeCard: {
+    flexGrow: 1,
+    flexBasis: "46%",
+    minHeight: 112,
+    borderRadius: 20,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: 14,
+    paddingVertical: 16,
+    justifyContent: "space-between",
+  },
+  homeCardOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  cardTitle: { color: colors.ink, fontSize: 16, fontWeight: "700", letterSpacing: 0.3, textTransform: "uppercase" },
+  cardTitleOn: { color: colors.white },
+  cardHint: { color: colors.muted, fontSize: 13, lineHeight: 18, marginTop: 10 },
+  cardHintOn: { color: "#D5E4DC" },
   button: {
     height: 52,
     borderRadius: 6,

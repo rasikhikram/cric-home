@@ -50,7 +50,7 @@ function InningsCard({ doc, innings }: { doc: MatchDoc; innings: InningsView }) 
         </div>
         <p className="text-sm text-muted tabular-nums">
           {oversText(innings.legalBalls, per)} ov
-          {innings.reason === "declared" ? " · declared" : ""}
+          {innings.reason === "declared" ? " · declared" : innings.reason === "given" ? " · entered" : ""}
         </p>
       </div>
 

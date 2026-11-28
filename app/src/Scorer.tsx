@@ -160,7 +160,16 @@ export function Scorer() {
     }
   } else if (doc.events.length === 0) {
     const battingTeam = battingFirst(doc.setup);
-    page = (
+    page = doc.setup.givenFirst ? (
+      <CreaseScreen
+        doc={doc}
+        innings={2}
+        battingTeam={otherTeam(battingTeam)}
+        bowlingTeam={battingTeam}
+        summary={project(doc).innings1}
+        onHome={goHome}
+      />
+    ) : (
       <CreaseScreen
         doc={doc}
         innings={1}

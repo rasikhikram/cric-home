@@ -720,9 +720,53 @@ function resultFor(first: InningsView, second: InningsView): Result {
   };
 }
 
+function givenInnings(doc: MatchDoc, battingTeam: TeamId): InningsView | null {
+  const given = doc.setup.givenFirst;
+  if (!given) return null;
+  const per = Math.max(1, doc.setup.ballsPerOver || 6);
+  const maxBalls = Math.max(1, doc.setup.overs) * per;
+  const maxWickets = Math.max(1, doc.setup.wickets && doc.setup.wickets > 0 ? doc.setup.wickets : 10);
+  return {
+    index: 1,
+    battingTeam,
+    bowlingTeam: otherTeam(battingTeam),
+    runs: given.runs,
+    wickets: given.wickets,
+    legalBalls: given.legalBalls,
+    extras: { wide: 0, noBall: 0, bye: 0, legBye: 0, total: 0 },
+    batters: [],
+    bowlers: [],
+    didNotBat: [],
+    strikerId: null,
+    nonStrikerId: null,
+    bowlerId: null,
+    partnership: { runs: 0, balls: 0 },
+    fow: [],
+    thisOver: [],
+    previousOvers: [],
+    freeHit: false,
+    needsBowler: false,
+    needsBatter: null,
+    waitingIds: [],
+    complete: true,
+    reason: "given",
+    crr: perSix(given.runs, given.legalBalls),
+    rrr: null,
+    needed: null,
+    ballsLeft: Math.max(0, maxBalls - given.legalBalls),
+    wicketsLeft: Math.max(0, maxWickets - given.wickets),
+    projected: null,
+    target: null,
+    maxWickets,
+    lastBowlerId: null,
+    limitBowlerId: null,
+  };
+}
+
 export function project(doc: MatchDoc): MatchView {
   const firstTeam = battingFirst(doc.setup);
-  const innings1 = reduceInnings(doc, 1, firstTeam, null);
+  const playedFirst = doc.events.some((event) => event.type === "start" && event.innings === 1);
+  const innings1 = !playedFirst && doc.setup.givenFirst ? givenInnings(doc, firstTeam) : reduceInnings(doc, 1, firstTeam, null);
   const innings2 = innings1?.complete
     ? reduceInnings(doc, 2, otherTeam(firstTeam), innings1.runs + 1)
     : null;

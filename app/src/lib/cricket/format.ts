@@ -16,21 +16,29 @@ export function battingFirst(setup: Setup): TeamId {
   return setup.decision === "bat" ? setup.tossWonBy : otherTeam(setup.tossWonBy);
 }
 
+export function titleCase(value: string) {
+  return value.replace(/[A-Za-z]+(?:'[A-Za-z]+)?/g, (word) => {
+    if (word.length <= 3 && word === word.toUpperCase()) return word;
+    return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+  });
+}
+
 export function teamName(setup: Setup, team: TeamId) {
-  return team === "a" ? setup.teamA : setup.teamB;
+  return titleCase(team === "a" ? setup.teamA : setup.teamB);
 }
 
 export function displayName(players: Player[], id: string) {
   const player = players.find((item) => item.id === id);
   if (!player) return "Player";
+  const name = titleCase(player.name);
   const same = players.filter(
     (item) =>
       item.team === player.team &&
       item.name.trim().toLowerCase() === player.name.trim().toLowerCase(),
   );
-  if (same.length < 2) return player.name;
+  if (same.length < 2) return name;
   const tail = player.phone.replace(/\D/g, "").slice(-4);
-  return tail ? `${player.name} · ${tail}` : player.name;
+  return tail ? `${name} · ${tail}` : name;
 }
 
 /**
