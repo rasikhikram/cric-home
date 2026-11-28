@@ -113,6 +113,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   name: { color: colors.ink, fontWeight: "600" },
   small: { color: colors.muted, fontSize: 12, marginTop: 2 },
-  figures: { color: colors.ink, fontVariant: ["tabular-nums"], fontWeight: "600" },
+  figures: { color: colors.ink, fontWeight: "600" },
   meta: { color: colors.muted, fontSize: 13, lineHeight: 18 },
 });

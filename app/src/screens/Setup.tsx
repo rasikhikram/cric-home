@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { bowlerQuota } from "../lib/cricket/engine";
 import { titleCase } from "../lib/cricket/format";
+import { newId } from "../lib/id";
 import type { Setup, TeamId } from "../lib/cricket/types";
 import { loadTeams, saveTeams, type SavedTeam } from "../teams";
 import { colors } from "../theme";
@@ -21,7 +22,7 @@ export function SetupScreen({
   const [ground, setGround] = useState(initial?.ground ?? "");
   const [teamA, setTeamA] = useState(initial?.teamA ?? "");
   const [teamB, setTeamB] = useState(initial?.teamB ?? "");
-  const [oversText, setOversText] = useState(String(initial?.overs ?? 6));
+  const [oversText, setOversText] = useState(initial?.overs ? String(initial.overs) : "");
   const [tossWonBy, setTossWonBy] = useState<TeamId>(initial?.tossWonBy ?? "a");
   const [decision, setDecision] = useState<"bat" | "bowl">(initial?.decision ?? "bat");
   const [chase, setChase] = useState(Boolean(initial?.givenFirst));
@@ -209,7 +210,7 @@ function remember(teams: SavedTeam[], names: string[]) {
   const next = [...teams];
   for (const name of names) {
     if (next.some((team) => team.name.toLowerCase() === name.toLowerCase())) continue;
-    next.unshift({ id: crypto.randomUUID(), name });
+    next.unshift({ id: newId(), name });
   }
   return next;
 }

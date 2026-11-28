@@ -1,5 +1,6 @@
-import { useState, useSyncExternalStore } from "react";
+import { Component, useState, useSyncExternalStore, type ReactNode } from "react";
 import { project } from "./lib/cricket/engine";
+import { newId } from "./lib/id";
 import { battingFirst, otherTeam } from "./lib/cricket/format";
 import type { MatchDoc, Setup } from "./lib/cricket/types";
 import { NavProvider, type AppNav } from "./nav";
@@ -18,6 +19,7 @@ import {
   updateCurrent,
 } from "./store";
 import { Screen } from "./ui";
+import { Text } from "react-native";
 
 export function Scorer() {
   const raw = useSyncExternalStore(subscribe, getRaw, () => null);
@@ -200,13 +202,39 @@ export function Scorer() {
     } else page = <LiveScreen doc={doc} onHome={goHome} />;
   }
 
-  return <NavProvider value={nav}>{page}</NavProvider>;
+  return (
+    <NavProvider value={nav}>
+      <ScoringBoundary onHome={goHome}>{page}</ScoringBoundary>
+    </NavProvider>
+  );
+}
+
+class ScoringBoundary extends Component<{ children: ReactNode; onHome: () => void }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <Screen
+        onHome={() => {
+          this.setState({ failed: false });
+          this.props.onHome();
+        }}
+      >
+        <Text>Scoring could not open. Go home and start the match again.</Text>
+      </Screen>
+    );
+  }
 }
 
 function saveSetup(setup: Setup, fresh: boolean) {
   if (fresh) {
     beginMatch({
-      id: crypto.randomUUID(),
+      id: newId(),
       createdAt: Date.now(),
       setup,
       players: [],

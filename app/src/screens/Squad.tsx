@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { teamName, titleCase } from "../lib/cricket/format";
+import { newId } from "../lib/id";
 import type { MatchDoc, Player, TeamId } from "../lib/cricket/types";
 import { updateCurrent } from "../store";
 import { colors } from "../theme";
@@ -22,7 +23,7 @@ export function SquadScreen({ doc, onHome }: { doc: MatchDoc; onHome: () => void
       setError("Enter the player's name.");
       return;
     }
-    const player: Player = { id: crypto.randomUUID(), team, name: titleCase(clean), phone: phone.trim() };
+    const player: Player = { id: newId(), team, name: titleCase(clean), phone: phone.trim() };
     updateCurrent((current) => ({ ...current, players: [...current.players, player] }));
     setName("");
     setPhone("");

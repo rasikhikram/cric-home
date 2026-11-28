@@ -1,8 +1,43 @@
-import { useState, type ReactNode } from "react";
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
+import { Image, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppNav } from "./nav";
 import { colors } from "./theme";
+
+function useKeyboardHeight() {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const show = Keyboard.addListener(showEvent, (event) => setHeight(event.endCoordinates.height));
+    const hide = Keyboard.addListener(hideEvent, () => setHeight(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return height;
+}
+
+type ScrollHandle = ComponentRef<typeof ScrollView>;
+
+export function useScrollAboveKeyboard(ref: RefObject<ScrollHandle | null>, enabled = true) {
+  const keyboard = useKeyboardHeight();
+  useEffect(() => {
+    if (!keyboard || !enabled) return;
+    const timer = setTimeout(() => liftFocused(ref), Platform.OS === "ios" ? 40 : 80);
+    return () => clearTimeout(timer);
+  }, [keyboard, enabled, ref]);
+}
+
+function liftFocused(ref: RefObject<ScrollHandle | null>) {
+  const input = TextInput.State.currentlyFocusedInput();
+  const view = ref.current as (ScrollHandle & {
+    scrollResponderScrollNativeHandleToKeyboard?: (node: object, offset?: number, preventNegative?: boolean) => void;
+  }) | null;
+  if (!input || !view?.scrollResponderScrollNativeHandleToKeyboard) return;
+  view.scrollResponderScrollNativeHandleToKeyboard(input, 140, true);
+}
 
 export function Screen({
   children,
@@ -19,8 +54,24 @@ export function Screen({
   scroll?: boolean;
   showOptions?: boolean;
 }) {
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
+  const scrollRef = useRef<ScrollHandle>(null);
+  useEffect(() => {
+    if (!keyboard || !scroll) return;
+    const timer = setTimeout(() => liftFocused(scrollRef), Platform.OS === "ios" ? 40 : 80);
+    return () => clearTimeout(timer);
+  }, [keyboard, scroll]);
+
   const body = scroll ? (
-    <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      ref={scrollRef}
+      style={styles.fill}
+      contentContainerStyle={styles.body}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      automaticallyAdjustKeyboardInsets
+    >
       {children}
     </ScrollView>
   ) : (
@@ -28,7 +79,7 @@ export function Screen({
   );
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.screen} edges={["top"]}>
       <View style={styles.top}>
         <Pressable onPress={onHome} disabled={!onHome} style={styles.logoHit}>
           <Image source={require("../assets/logo-mark.png")} style={styles.logo} resizeMode="contain" />
@@ -38,8 +89,14 @@ export function Screen({
           {showOptions ? <OptionsButton /> : null}
         </View>
       </View>
-      {body}
-      {footer ? <View style={styles.footer}>{footer}</View> : null}
+      <View style={[styles.fill, { marginBottom: keyboard > 0 ? keyboard : insets.bottom }]}>
+        {body}
+        {footer ? (
+          <ScrollView style={styles.footerScroll} contentContainerStyle={styles.footer} keyboardShouldPersistTaps="handled" bounces={false}>
+            {footer}
+          </ScrollView>
+        ) : null}
+      </View>
     </SafeAreaView>
   );
 }
@@ -124,11 +181,18 @@ export function Sheet({
   full?: boolean;
 }) {
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
+  const scrollRef = useRef<ScrollHandle>(null);
+  useEffect(() => {
+    if (!keyboard) return;
+    const timer = setTimeout(() => liftFocused(scrollRef), Platform.OS === "ios" ? 40 : 80);
+    return () => clearTimeout(timer);
+  }, [keyboard]);
   return (
     <Modal visible animationType="slide" transparent={!full} onRequestClose={onClose}>
-      <View style={full ? styles.fullWrap : styles.sheetWrap}>
+      <View style={[full ? styles.fullWrap : styles.sheetWrap, { marginBottom: keyboard > 0 ? keyboard : 0 }]}>
         {full ? null : <Pressable style={styles.backdrop} onPress={onClose} />}
-        <View style={[styles.sheet, full && styles.sheetFull, full && { paddingTop: insets.top + 12 }]}>
+        <View style={[styles.sheet, { paddingBottom: keyboard > 0 ? 12 : insets.bottom + 16 }, full && styles.sheetFull, full && { paddingTop: insets.top + 12 }]}>
           <View style={styles.sheetHead}>
             <Text style={styles.sheetTitle}>{title}</Text>
             {onClose ? (
@@ -138,9 +202,11 @@ export function Sheet({
             ) : null}
           </View>
           <ScrollView
-            style={full ? styles.fill : undefined}
+            ref={scrollRef}
+            style={full ? styles.fill : styles.sheetScroll}
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={[styles.sheetBody, full && { paddingBottom: insets.bottom + 28 }]}
+            automaticallyAdjustKeyboardInsets
+            contentContainerStyle={styles.sheetBody}
           >
             {children}
           </ScrollView>
@@ -230,13 +296,12 @@ const styles = StyleSheet.create({
   menuItem: { paddingVertical: 14, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: colors.line },
   menuLabel: { color: colors.ink, fontSize: 14, fontWeight: "700", letterSpacing: 0.4, textTransform: "uppercase" },
   body: { paddingHorizontal: 16, paddingBottom: 28 },
+  footerScroll: { flexGrow: 0, flexShrink: 1, maxHeight: "58%", borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.bg },
   footer: {
-    borderTopWidth: 1,
-    borderTopColor: colors.line,
     backgroundColor: colors.bg,
     paddingHorizontal: 12,
     paddingTop: 10,
-    paddingBottom: 8,
+    paddingBottom: 12,
   },
   field: {
     height: 48,
@@ -302,6 +367,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 28,
     paddingTop: 16,
     paddingHorizontal: 16,
+    overflow: "hidden",
   },
   sheetFull: {
     flex: 1,
@@ -312,6 +378,7 @@ const styles = StyleSheet.create({
   },
   sheetHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
   sheetTitle: { color: colors.ink, fontSize: 26, fontWeight: "600" },
-  sheetBody: { paddingBottom: 28, gap: 10 },
+  sheetScroll: { flexGrow: 0, flexShrink: 1 },
+  sheetBody: { paddingBottom: 8, gap: 10 },
   muted: { color: colors.muted, fontSize: 14 },
 });

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState, type ComponentRef } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, Vibration, View } from "react-native";
 import { bowlerIsCapped, oversCharged, project } from "../lib/cricket/engine";
 import {
@@ -13,9 +13,10 @@ import {
   teamName,
 } from "../lib/cricket/format";
 import type { ExtraKind, InningsView, MatchDoc, MatchEvent, Player, TeamId, Token, TokenKind, WicketKind } from "../lib/cricket/types";
+import { newId } from "../lib/id";
 import { updateCurrent } from "../store";
 import { colors } from "../theme";
-import { Choice, Field, PrimaryButton, QuietButton, Screen, Sheet } from "../ui";
+import { Choice, Field, PrimaryButton, QuietButton, Screen, Sheet, useScrollAboveKeyboard } from "../ui";
 import { Scorecard } from "./Scorecard";
 
 type SheetName = "wide" | "noball" | "bye" | "legbye" | "wicket" | "more" | "card" | "add" | "retire" | "replace";
@@ -35,6 +36,8 @@ export function LiveScreen({ doc, onHome }: { doc: MatchDoc; onHome: () => void 
   const [sheet, setSheet] = useState<SheetName | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [dismissedLimit, setDismissedLimit] = useState<string | null>(null);
+  const bowlerScroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollAboveKeyboard(bowlerScroll, Boolean(innings?.needsBowler));
   if (!innings || view.phase !== "live") return null;
 
   const per = doc.setup.ballsPerOver;
@@ -48,7 +51,11 @@ export function LiveScreen({ doc, onHome }: { doc: MatchDoc; onHome: () => void 
 
   function push(event: MatchEvent) {
     updateCurrent((current) => ({ ...current, events: [...current.events, event] }));
-    Vibration.vibrate(10);
+    try {
+      Vibration.vibrate(10);
+    } catch {
+      // A missing vibrate permission must not close the scoring screen.
+    }
     setSheet(null);
     setConfirmEnd(false);
   }
@@ -134,7 +141,7 @@ export function LiveScreen({ doc, onHome }: { doc: MatchDoc; onHome: () => void 
         </View>
       </ScrollView>
       {innings.needsBowler ? (
-        <ScrollView style={styles.flex} contentContainerStyle={styles.bowlerStage} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={bowlerScroll} style={styles.flex} contentContainerStyle={styles.bowlerStage} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
           <BowlerPanel doc={doc} innings={innings} onPick={(bowlerId) => push({ type: "bowler", innings: innings.index, bowlerId })} onEnd={() => push({ type: "declare", innings: innings.index })} />
         </ScrollView>
       ) : null}
@@ -378,7 +385,7 @@ function WicketSheet({ doc, innings, onScore, onClose }: { doc: MatchDoc; inning
           const extra: ExtraKind | undefined = delivery === "wide" ? "wide" : delivery === "noball" ? "noball" : undefined;
           let namedFielder = fielderId ?? undefined;
           if (needsFielder && typedFielder) {
-            namedFielder = crypto.randomUUID();
+            namedFielder = newId();
             const playerId = namedFielder;
             updateCurrent((current) => ({
               ...current,
@@ -445,7 +452,7 @@ function ArrivePanel({ doc, innings, onPick }: { doc: MatchDoc; innings: Innings
         label="Send him in"
         disabled={!name.trim()}
         onPress={() => {
-          const id = crypto.randomUUID();
+          const id = newId();
           updateCurrent((current) => ({
             ...current,
             players: [...current.players, { id, team: innings.battingTeam, name: titleCase(name.trim()), phone: "" }],
@@ -474,7 +481,7 @@ function BowlerPanel({ doc, innings, onPick, onEnd }: { doc: MatchDoc; innings: 
         label="Bring him on"
         disabled={!name.trim()}
         onPress={() => {
-          const id = crypto.randomUUID();
+          const id = newId();
           updateCurrent((current) => ({
             ...current,
             players: [...current.players, { id, team: innings.bowlingTeam, name: titleCase(name.trim()), phone: "" }],
@@ -580,7 +587,7 @@ function bowlerBlock(doc: MatchDoc, innings: InningsView, playerId: string) {
 function addPlayer(team: TeamId, name: string, phone: string) {
   updateCurrent((current) => ({
     ...current,
-    players: [...current.players, { id: crypto.randomUUID(), team, name: titleCase(name.trim()), phone }],
+    players: [...current.players, { id: newId(), team, name: titleCase(name.trim()), phone }],
   }));
 }
 
@@ -630,7 +637,7 @@ const styles = StyleSheet.create({
   meta: { color: colors.muted, marginTop: 8, fontSize: 13 },
   block: { marginTop: 12, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10, gap: 6 },
   name: { color: colors.ink, fontWeight: "600", fontSize: 16, flexShrink: 1 },
-  figures: { color: colors.ink, fontVariant: ["tabular-nums"] },
+  figures: { color: colors.ink },
   balls: { marginTop: 8, gap: 6 },
   ballRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   chip: { minWidth: 32, height: 32, borderRadius: 16, overflow: "hidden", textAlign: "center", textAlignVertical: "center", lineHeight: 32, paddingHorizontal: 8, fontWeight: "600" },

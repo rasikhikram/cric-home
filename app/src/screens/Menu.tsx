@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Image, Pressable, Share, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { project } from "../lib/cricket/engine";
 import { oversText, resultSentence, teamName, titleCase } from "../lib/cricket/format";
+import { newId } from "../lib/id";
 import type { MatchDoc } from "../lib/cricket/types";
 import { exportStore, importStore } from "../store";
 import { loadTeams, saveTeams, type SavedTeam } from "../teams";
@@ -37,10 +38,8 @@ export function Menu({
 
   return (
     <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
-      <View style={styles.brand} pointerEvents="none">
+      <ScrollView contentContainerStyle={styles.wrap} keyboardShouldPersistTaps="handled">
         <Image source={require("../../assets/logo-mark.png")} style={styles.logo} resizeMode="contain" />
-      </View>
-      <View style={styles.wrap}>
         <View style={styles.actions}>
           {actions.map((item) => (
             <Pressable key={item.label} onPress={item.onPress} style={[styles.homeCard, item.primary && styles.homeCardOn]}>
@@ -50,7 +49,7 @@ export function Menu({
           ))}
         </View>
         {note ? <Text style={styles.note}>{note}</Text> : null}
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -82,7 +81,7 @@ export function TeamsScreen({ onBack }: { onBack: () => void }) {
             const next = name.trim();
             if (!next) return;
             if (teams.some((team) => team.name.toLowerCase() === next.toLowerCase())) return;
-            persist([{ id: crypto.randomUUID(), name: titleCase(next) }, ...teams]);
+            persist([{ id: newId(), name: titleCase(next) }, ...teams]);
             setName("");
           }}
         >
@@ -198,16 +197,8 @@ function matchLine(doc: MatchDoc) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  brand: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: "50%",
-    marginBottom: 210,
-    alignItems: "center",
-  },
-  wrap: { flex: 1, justifyContent: "center", paddingHorizontal: 22 },
-  logo: { width: 132, height: 92 },
+  wrap: { flexGrow: 1, justifyContent: "center", paddingHorizontal: 22, paddingVertical: 20 },
+  logo: { width: 132, height: 92, alignSelf: "center", marginBottom: 28 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   homeCard: {
     flexGrow: 1,

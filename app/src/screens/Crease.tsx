@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { formatRate, oversText, teamName, titleCase } from "../lib/cricket/format";
+import { newId } from "../lib/id";
 import type { InningsView, MatchDoc, Player, TeamId } from "../lib/cricket/types";
 import { updateCurrent } from "../store";
 import { colors } from "../theme";
@@ -40,18 +41,22 @@ export function CreaseScreen({
       setError("The openers need two different names.");
       return;
     }
-    updateCurrent((current) => {
-      const players = [...current.players];
-      const strikerId = idFor(players, strikeName, battingTeam);
-      const nonStrikerId = idFor(players, otherName, battingTeam);
-      const bowlerId = idFor(players, bowlerName, bowlingTeam);
-      return {
-        ...current,
-        players,
-        step: "lineup",
-        events: [...current.events, { type: "start", innings, strikerId, nonStrikerId, bowlerId }],
-      };
-    });
+    try {
+      updateCurrent((current) => {
+        const players = [...current.players];
+        const strikerId = idFor(players, strikeName, battingTeam);
+        const nonStrikerId = idFor(players, otherName, battingTeam);
+        const bowlerId = idFor(players, bowlerName, bowlingTeam);
+        return {
+          ...current,
+          players,
+          step: "lineup",
+          events: [...current.events, { type: "start", innings, strikerId, nonStrikerId, bowlerId }],
+        };
+      });
+    } catch {
+      setError("Could not start scoring. Try the names again.");
+    }
   }
 
   return (
@@ -101,7 +106,7 @@ export function CreaseScreen({
 function idFor(players: Player[], name: string, team: TeamId) {
   const found = players.find((player) => player.team === team && player.name.toLowerCase() === name.toLowerCase());
   if (found) return found.id;
-  const id = crypto.randomUUID();
+  const id = newId();
   players.push({ id, team, name: titleCase(name), phone: "" });
   return id;
 }
